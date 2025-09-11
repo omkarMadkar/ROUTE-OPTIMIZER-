@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Q-Commerce Routing Dashboard</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <style>#map{height:480px;border-radius:10px;margin-top:10px}.leg{margin:6px 0;padding:8px;background:#f7fbff;border-radius:8px}</style>
+</head>
+<body>
+  <div class="container">
+    <header><h1>Q-Commerce Routing — Interactive Dashboard</h1></header>
+    <main>
+      <section class="card">
+        <h2>Model & Data</h2>
+        <p id="model-status">Model: <em>unknown</em></p>
+        <button id="train-btn">Train Model (uses CSVs in data/)</button>
+        <div id="train-log"></div>
+      </section>
+
+      <section class="card">
+        <h2>Plan Route & Map</h2>
+
+        <div class="controls">
+          <form id="plan-form">
+            <label>Number of Riders: <input id="num_riders" type="number" value="2" min="1" /></label>
+            <div id="orders-container"></div>
+            <button id="add-order" type="button">Add Order</button>
+            <button type="submit">Plan Route</button>
+          </form>
+        </div>
+
+        <div style="margin-top:12px;">
+          <label>Or paste route JSON here (the response you showed):</label>
+          <textarea id="routes-json" placeholder='Paste JSON and click "Load JSON"' rows="6" style="width:100%;"></textarea>
+          <div style="display:flex;gap:8px;margin-top:8px;">
+            <button id="load-json">Load JSON</button>
+            <button id="clear-map">Clear Map</button>
+          </div>
+        </div>
+
+        <div id="plan-result" style="margin-top:12px;"></div>
+        <div id="map"></div>
+        <div id="legs"></div>
+      </section>
+
+      <section class="card">
+        <h2>Metrics</h2>
+        <button id="refresh-metrics">Refresh Metrics</button>
+        <pre id="metrics"></pre>
+      </section>
+    </main>
+    <footer>Demo: shows stops, routes, per-leg predicted duration and traffic delay</footer>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/static/app_map.js"></script>
+</body>
+</html>

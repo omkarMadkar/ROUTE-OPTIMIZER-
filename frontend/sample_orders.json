@@ -1,0 +1,35 @@
+{
+  "orders": [
+    {
+      "order_id": "o1",
+      "store": {
+        "id": "s1",
+        "lat": 19.076,
+        "lon": 72.8777
+      },
+      "customer": {
+        "id": "c1",
+        "lat": 19.08,
+        "lon": 72.88
+      },
+      "earliest": 0,
+      "latest": 86400
+    },
+    {
+      "order_id": "o2",
+      "store": {
+        "id": "s2",
+        "lat": 19.07,
+        "lon": 72.88
+      },
+      "customer": {
+        "id": "c2",
+        "lat": 19.065,
+        "lon": 72.87
+      },
+      "earliest": 0,
+      "latest": 86400
+    }
+  ],
+  "num_riders": 2
+}
