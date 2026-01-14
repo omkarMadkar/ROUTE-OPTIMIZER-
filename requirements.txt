@@ -9,3 +9,9 @@ joblib
 python-multipart
 aiofiles
 jinja2
+matplotlib
+seaborn
+plotly
+requests
+geopy
+folium

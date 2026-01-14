@@ -27,12 +27,40 @@
             <label>Number of Riders: <input id="num_riders" type="number" value="2" min="1" /></label>
             <div id="orders-container"></div>
             <button id="add-order" type="button">Add Order</button>
-            <button type="submit">Plan Route</button>
+            <div style="display:flex;gap:8px;margin-top:8px;">
+              <button type="submit">Plan Optimized Route</button>
+              <button id="compare-routes" type="button">Compare Routes</button>
+            </div>
           </form>
         </div>
 
         <div style="margin-top:12px;">
-          <label>Or paste route JSON here (the response you showed):</label>
+          <label>Route Display Options:</label>
+          <div style="display:flex;gap:12px;margin:8px 0;">
+            <label><input type="checkbox" id="show-optimized" checked> Show Optimized Routes (Green)</label>
+            <label><input type="checkbox" id="show-unoptimized"> Show Unoptimized Routes (Red)</label>
+            <label><input type="checkbox" id="show-comparison"> Show Performance Comparison</label>
+          </div>
+        </div>
+
+        <div style="margin-top:12px;">
+          <label>Smart Address Geocoding (Enhanced for Pune):</label>
+          <div style="display:flex;gap:8px;margin:8px 0;">
+            <div style="flex:1;position:relative;">
+              <input id="address-input" type="text" placeholder="Enter Pune address (e.g., Baner, Katraj, FC Road)" style="width:100%;">
+              <div id="address-suggestions" style="position:absolute;top:100%;left:0;right:0;background:white;border:1px solid #ccc;border-top:none;max-height:150px;overflow-y:auto;z-index:1000;display:none;"></div>
+            </div>
+            <button id="geocode-btn" type="button">Get Coordinates</button>
+          </div>
+          <div id="geocode-result" style="margin-top:4px;font-size:0.9em;color:#666;"></div>
+          <div style="margin-top:8px;">
+            <button id="batch-geocode-btn" type="button" style="font-size:0.8em;">Test Batch Geocoding</button>
+            <button id="suggest-btn" type="button" style="font-size:0.8em;margin-left:8px;">Show Suggestions</button>
+          </div>
+        </div>
+
+        <div style="margin-top:12px;">
+          <label>Or paste route JSON here:</label>
           <textarea id="routes-json" placeholder='Paste JSON and click "Load JSON"' rows="6" style="width:100%;"></textarea>
           <div style="display:flex;gap:8px;margin-top:8px;">
             <button id="load-json">Load JSON</button>
@@ -41,6 +69,7 @@
         </div>
 
         <div id="plan-result" style="margin-top:12px;"></div>
+        <div id="comparison-result" style="margin-top:12px;"></div>
         <div id="map"></div>
         <div id="legs"></div>
       </section>
