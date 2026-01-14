@@ -1,0 +1,1 @@
+# Remove problematic functions from line 1197 onwards

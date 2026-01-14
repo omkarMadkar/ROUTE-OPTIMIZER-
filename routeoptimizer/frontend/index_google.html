@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Route Optimization with Google Maps</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(45deg, #2196F3, #21CBF3);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .content {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 0;
+            height: calc(100vh - 200px);
+            min-height: 600px;
+        }
+
+        .sidebar {
+            background: #f8f9fa;
+            padding: 20px;
+            border-right: 1px solid #dee2e6;
+            overflow-y: auto;
+        }
+
+        .map-container {
+            position: relative;
+            background: #e9ecef;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            min-height: 600px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #2196F3;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #2196F3, #21CBF3);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: transform 0.2s;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(45deg, #6c757d, #868e96);
+        }
+
+        .btn-success {
+            background: linear-gradient(45deg, #28a745, #20c997);
+        }
+
+        .btn-warning {
+            background: linear-gradient(45deg, #ffc107, #ffb300);
+            color: #333;
+        }
+
+        .status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            font-weight: 500;
+        }
+
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .route-info {
+            background: white;
+            margin: 10px 0;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #2196F3;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .route-comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .route-stats {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+        }
+
+        .route-stats h4 {
+            margin: 0 0 10px 0;
+            color: #333;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .improvement-badge {
+            background: #28a745;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .orders-section {
+            margin-bottom: 20px;
+        }
+
+        .order-item {
+            background: white;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+        }
+
+        .order-item h5 {
+            margin: 0 0 10px 0;
+            color: #333;
+        }
+
+        .address-input {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .geocode-btn {
+            padding: 8px 12px;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .coordinates-display {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .api-key-section {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .api-key-section h4 {
+            margin: 0 0 10px 0;
+            color: #856404;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚚 Route Optimization with Google Maps</h1>
+            <p>Advanced route planning for quick commerce delivery</p>
+        </div>
+
+        <div class="content">
+            <div class="sidebar">
+                <div class="api-key-section">
+                    <h4>⚠️ Google Maps Setup Required</h4>
+                    <p>To use Google Maps for better accuracy:</p>
+                    <ol style="font-size: 12px; margin: 10px 0;">
+                        <li>Get API key from Google Cloud Console</li>
+                        <li>Enable Maps JavaScript API</li>
+                        <li>Enable Geocoding API</li>
+                        <li>Set GOOGLE_MAPS_API_KEY environment variable</li>
+                    </ol>
+                    <div class="form-group">
+                        <label for="apiKey">Enter Google Maps API Key:</label>
+                        <input type="password" id="apiKey" placeholder="Your Google Maps API Key">
+                        <button class="btn btn-secondary" onclick="setApiKey()">Set API Key</button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="numRiders">Number of Riders:</label>
+                    <input type="number" id="numRiders" value="3" min="1" max="10">
+                </div>
+
+                <div class="form-group">
+                    <label for="depotAddress">Depot Address:</label>
+                    <div class="address-input">
+                        <input type="text" id="depotAddress" placeholder="Enter depot address">
+                        <button class="btn geocode-btn" onclick="geocodeDepot()">📍</button>
+                    </div>
+                    <div class="coordinates-display" id="depotCoords"></div>
+                </div>
+
+                <div class="orders-section">
+                    <label>Orders:</label>
+                    <div id="ordersContainer">
+                        <!-- Orders will be added here -->
+                    </div>
+                    <button class="btn btn-secondary" onclick="addOrder()">Add Order</button>
+                </div>
+
+                <button class="btn" onclick="planRoutes()">Plan Optimized Routes</button>
+                <button class="btn btn-success" onclick="compareRoutes()">Compare Routes</button>
+                <button class="btn btn-warning" onclick="clearRoutes()">Clear Map</button>
+
+                <div id="status"></div>
+                <div id="routeInfo"></div>
+            </div>
+
+            <div class="map-container">
+                <div id="map"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let map;
+        let directionsService;
+        let optimizedRenderer;
+        let unoptimizedRenderer;
+        let markers = [];
+        let depotCoords = null;
+        let orders = [];
+        let currentApiKey = null;
+
+        // Initialize Google Maps
+        function initMap() {
+            // Default to Pune center
+            const puneCenter = { lat: 18.5204, lng: 73.8567 };
+            
+            map = new google.maps.Map(document.getElementById('map'), {
+                zoom: 12,
+                center: puneCenter,
+                mapTypeControl: true,
+                streetViewControl: true,
+                fullscreenControl: true
+            });
+
+            directionsService = new google.maps.DirectionsService();
+            optimizedRenderer = new google.maps.DirectionsRenderer({
+                map: map,
+                polylineOptions: {
+                    strokeColor: '#2196F3',
+                    strokeWeight: 4
+                },
+                markerOptions: {
+                    icon: {
+                        path: google.maps.SymbolPath.CIRCLE,
+                        scale: 8,
+                        fillColor: '#2196F3',
+                        fillOpacity: 1,
+                        strokeColor: 'white',
+                        strokeWeight: 2
+                    }
+                }
+            });
+
+            unoptimizedRenderer = new google.maps.DirectionsRenderer({
+                map: map,
+                polylineOptions: {
+                    strokeColor: '#ff4444',
+                    strokeWeight: 3,
+                    strokeOpacity: 0.7
+                },
+                markerOptions: {
+                    icon: {
+                        path: google.maps.SymbolPath.CIRCLE,
+                        scale: 6,
+                        fillColor: '#ff4444',
+                        fillOpacity: 1,
+                        strokeColor: 'white',
+                        strokeWeight: 2
+                    }
+                }
+            });
+
+            // Add initial order
+            addOrder();
+        }
+
+        function setApiKey() {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            if (apiKey) {
+                currentApiKey = apiKey;
+                showStatus('API Key set successfully! You can now use Google Maps geocoding.', 'success');
+                
+                // Try to reload Google Maps with the new API key
+                const script = document.createElement('script');
+                script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&callback=initMap&libraries=geometry`;
+                document.head.appendChild(script);
+            } else {
+                showStatus('Please enter a valid API key', 'error');
+            }
+        }
+
+        function addOrder() {
+            const orderIndex = orders.length;
+            const orderDiv = document.createElement('div');
+            orderDiv.className = 'order-item';
+            orderDiv.innerHTML = `
+                <h5>Order ${orderIndex + 1}</h5>
+                <div class="form-group">
+                    <label>Store Address:</label>
+                    <div class="address-input">
+                        <input type="text" id="storeAddress${orderIndex}" placeholder="Enter store address">
+                        <button class="btn geocode-btn" onclick="geocodeStore(${orderIndex})">📍</button>
+                    </div>
+                    <div class="coordinates-display" id="storeCoords${orderIndex}"></div>
+                </div>
+                <div class="form-group">
+                    <label>Customer Address:</label>
+                    <div class="address-input">
+                        <input type="text" id="customerAddress${orderIndex}" placeholder="Enter customer address">
+                        <button class="btn geocode-btn" onclick="geocodeCustomer(${orderIndex})">📍</button>
+                    </div>
+                    <div class="coordinates-display" id="customerCoords${orderIndex}"></div>
+                </div>
+                <button class="btn btn-secondary" onclick="removeOrder(${orderIndex})" style="font-size: 12px; padding: 8px;">Remove Order</button>
+            `;
+            
+            document.getElementById('ordersContainer').appendChild(orderDiv);
+            
+            orders.push({
+                store: null,
+                customer: null
+            });
+        }
+
+        function removeOrder(index) {
+            const orderElements = document.querySelectorAll('.order-item');
+            if (orderElements[index]) {
+                orderElements[index].remove();
+                orders.splice(index, 1);
+                
+                // Re-render remaining orders with updated indices
+                document.getElementById('ordersContainer').innerHTML = '';
+                const tempOrders = [...orders];
+                orders = [];
+                tempOrders.forEach(() => addOrder());
+            }
+        }
+
+        async function geocodeAddress(address, elementId) {
+            if (!address.trim()) {
+                showStatus('Please enter an address', 'error');
+                return null;
+            }
+
+            try {
+                showStatus('Geocoding address...', 'success');
+                
+                const response = await fetch('http://localhost:8000/geocode', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        address: address,
+                        city: 'Pune',
+                        country: 'India'
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                
+                if (data.lat && data.lon) {
+                    const coordsElement = document.getElementById(elementId);
+                    if (coordsElement) {
+                        coordsElement.textContent = `📍 ${data.lat.toFixed(6)}, ${data.lon.toFixed(6)} (${data.source || 'unknown'})`;
+                    }
+                    
+                    showStatus(`Address geocoded successfully using ${data.source || 'geocoding service'}`, 'success');
+                    
+                    return {
+                        lat: data.lat,
+                        lng: data.lon,
+                        address: data.display_name || address
+                    };
+                } else {
+                    showStatus('Could not find coordinates for this address', 'error');
+                    return null;
+                }
+            } catch (error) {
+                console.error('Geocoding error:', error);
+                showStatus(`Geocoding failed: ${error.message}`, 'error');
+                return null;
+            }
+        }
+
+        async function geocodeDepot() {
+            const address = document.getElementById('depotAddress').value;
+            const coords = await geocodeAddress(address, 'depotCoords');
+            if (coords) {
+                depotCoords = coords;
+                
+                // Add depot marker to map
+                clearMarkers();
+                const marker = new google.maps.Marker({
+                    position: coords,
+                    map: map,
+                    title: 'Depot',
+                    icon: {
+                        path: google.maps.SymbolPath.CIRCLE,
+                        scale: 12,
+                        fillColor: '#4CAF50',
+                        fillOpacity: 1,
+                        strokeColor: 'white',
+                        strokeWeight: 3
+                    }
+                });
+                markers.push(marker);
+                map.setCenter(coords);
+            }
+        }
+
+        async function geocodeStore(orderIndex) {
+            const address = document.getElementById(`storeAddress${orderIndex}`).value;
+            const coords = await geocodeAddress(address, `storeCoords${orderIndex}`);
+            if (coords && orders[orderIndex]) {
+                orders[orderIndex].store = {
+                    id: `store${orderIndex}`,
+                    lat: coords.lat,
+                    lon: coords.lng,
+                    address: coords.address
+                };
+            }
+        }
+
+        async function geocodeCustomer(orderIndex) {
+            const address = document.getElementById(`customerAddress${orderIndex}`).value;
+            const coords = await geocodeAddress(address, `customerCoords${orderIndex}`);
+            if (coords && orders[orderIndex]) {
+                orders[orderIndex].customer = {
+                    id: `customer${orderIndex}`,
+                    lat: coords.lat,
+                    lon: coords.lng,
+                    address: coords.address
+                };
+            }
+        }
+
+        function clearMarkers() {
+            markers.forEach(marker => marker.setMap(null));
+            markers = [];
+        }
+
+        function clearRoutes() {
+            optimizedRenderer.setMap(null);
+            unoptimizedRenderer.setMap(null);
+            clearMarkers();
+            document.getElementById('routeInfo').innerHTML = '';
+            showStatus('Map cleared', 'success');
+        }
+
+        async function planRoutes() {
+            if (!validateInputs()) return;
+
+            try {
+                showStatus('Planning optimized routes...', 'success');
+                
+                const requestData = {
+                    depot: depotCoords ? {
+                        id: 'depot',
+                        lat: depotCoords.lat,
+                        lon: depotCoords.lng
+                    } : null,
+                    orders: orders.filter(order => order.store && order.customer),
+                    num_riders: parseInt(document.getElementById('numRiders').value)
+                };
+
+                const response = await fetch('http://localhost:8000/plan', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(requestData)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                displayRoutes(data, 'optimized');
+                showStatus('Routes planned successfully!', 'success');
+
+            } catch (error) {
+                console.error('Route planning error:', error);
+                showStatus(`Route planning failed: ${error.message}`, 'error');
+            }
+        }
+
+        async function compareRoutes() {
+            if (!validateInputs()) return;
+
+            try {
+                showStatus('Comparing optimized vs unoptimized routes...', 'success');
+                
+                const requestData = {
+                    depot: depotCoords ? {
+                        id: 'depot',
+                        lat: depotCoords.lat,
+                        lon: depotCoords.lng
+                    } : null,
+                    orders: orders.filter(order => order.store && order.customer),
+                    num_riders: parseInt(document.getElementById('numRiders').value)
+                };
+
+                const response = await fetch('http://localhost:8000/compare-routes', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(requestData)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                displayRouteComparison(data);
+                showStatus('Route comparison completed!', 'success');
+
+            } catch (error) {
+                console.error('Route comparison error:', error);
+                showStatus(`Route comparison failed: ${error.message}`, 'error');
+            }
+        }
+
+        function validateInputs() {
+            const numRiders = parseInt(document.getElementById('numRiders').value);
+            if (!numRiders || numRiders < 1) {
+                showStatus('Please enter a valid number of riders', 'error');
+                return false;
+            }
+
+            const validOrders = orders.filter(order => order.store && order.customer);
+            if (validOrders.length === 0) {
+                showStatus('Please add at least one complete order with both store and customer addresses', 'error');
+                return false;
+            }
+
+            return true;
+        }
+
+        function displayRoutes(data, type = 'optimized') {
+            clearRoutes();
+            
+            if (!data.routes || data.routes.length === 0) {
+                showStatus('No routes found', 'error');
+                return;
+            }
+
+            // Display route information
+            const routeInfo = document.getElementById('routeInfo');
+            routeInfo.innerHTML = `
+                <div class="route-info">
+                    <h4>${type === 'optimized' ? '🚀 Optimized' : '📍 Basic'} Routes</h4>
+                    <div class="stat-item">
+                        <span>Total Routes:</span>
+                        <strong>${data.routes.length}</strong>
+                    </div>
+                    <div class="stat-item">
+                        <span>Total Distance:</span>
+                        <strong>${data.solution_quality?.total_distance_km?.toFixed(2) || 'N/A'} km</strong>
+                    </div>
+                    <div class="stat-item">
+                        <span>Total Time:</span>
+                        <strong>${data.solution_quality?.total_time_minutes?.toFixed(0) || 'N/A'} min</strong>
+                    </div>
+                    <div class="stat-item">
+                        <span>Efficiency Score:</span>
+                        <strong>${data.solution_quality?.efficiency_score?.toFixed(1) || 'N/A'}</strong>
+                    </div>
+                </div>
+            `;
+
+            // Draw routes on map
+            drawRoutesOnMap(data.routes, type === 'optimized' ? optimizedRenderer : unoptimizedRenderer);
+        }
+
+        function displayRouteComparison(data) {
+            clearRoutes();
+            
+            // Display both route types on map
+            if (data.optimized_routes?.routes) {
+                drawRoutesOnMap(data.optimized_routes.routes, optimizedRenderer);
+            }
+            if (data.unoptimized_routes?.routes) {
+                drawRoutesOnMap(data.unoptimized_routes.routes, unoptimizedRenderer);
+            }
+
+            // Display comparison information
+            const routeInfo = document.getElementById('routeInfo');
+            routeInfo.innerHTML = `
+                <div class="route-comparison">
+                    <div class="route-stats">
+                        <h4 style="color: #2196F3;">🚀 Optimized Routes</h4>
+                        <div class="stat-item">
+                            <span>Distance:</span>
+                            <strong>${data.optimized_routes?.quality_metrics?.total_distance_km?.toFixed(2) || 'N/A'} km</strong>
+                        </div>
+                        <div class="stat-item">
+                            <span>Time:</span>
+                            <strong>${data.optimized_routes?.quality_metrics?.total_time_minutes?.toFixed(0) || 'N/A'} min</strong>
+                        </div>
+                        <div class="stat-item">
+                            <span>Efficiency:</span>
+                            <strong>${data.optimized_routes?.quality_metrics?.efficiency_score?.toFixed(1) || 'N/A'}</strong>
+                        </div>
+                    </div>
+                    
+                    <div class="route-stats">
+                        <h4 style="color: #ff4444;">📍 Unoptimized Routes</h4>
+                        <div class="stat-item">
+                            <span>Distance:</span>
+                            <strong>${data.unoptimized_routes?.quality_metrics?.total_distance_km?.toFixed(2) || 'N/A'} km</strong>
+                        </div>
+                        <div class="stat-item">
+                            <span>Time:</span>
+                            <strong>${data.unoptimized_routes?.quality_metrics?.total_time_minutes?.toFixed(0) || 'N/A'} min</strong>
+                        </div>
+                        <div class="stat-item">
+                            <span>Efficiency:</span>
+                            <strong>${data.unoptimized_routes?.quality_metrics?.efficiency_score?.toFixed(1) || 'N/A'}</strong>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="route-info" style="margin-top: 15px;">
+                    <h4>💡 Improvement Analysis</h4>
+                    <div class="stat-item">
+                        <span>Time Savings:</span>
+                        <span class="improvement-badge">${data.comparison?.improvement_metrics?.time_savings_percent || 0}%</span>
+                    </div>
+                    <div class="stat-item">
+                        <span>Distance Savings:</span>
+                        <span class="improvement-badge">${data.comparison?.improvement_metrics?.distance_savings_percent || 0}%</span>
+                    </div>
+                    <div style="margin-top: 10px;">
+                        <strong>Recommendation:</strong> ${data.comparison?.recommendation?.recommendation || 'Analysis required'}
+                        <br>
+                        <small>${data.comparison?.recommendation?.reason || ''}</small>
+                    </div>
+                </div>
+            `;
+        }
+
+        function drawRoutesOnMap(routes, renderer) {
+            // For now, just add markers for each location
+            // You can enhance this to draw actual route lines using Google Maps Directions API
+            
+            routes.forEach((route, routeIndex) => {
+                const color = routeIndex % 2 === 0 ? '#2196F3' : '#4CAF50';
+                
+                route.locations.forEach((location, locationIndex) => {
+                    const marker = new google.maps.Marker({
+                        position: { lat: location.lat, lng: location.lon },
+                        map: map,
+                        title: `Route ${routeIndex + 1} - ${location.address || 'Location'}`,
+                        icon: {
+                            path: google.maps.SymbolPath.CIRCLE,
+                            scale: locationIndex === 0 ? 10 : 6,
+                            fillColor: color,
+                            fillOpacity: 1,
+                            strokeColor: 'white',
+                            strokeWeight: 2
+                        }
+                    });
+                    markers.push(marker);
+                });
+            });
+
+            // Fit map to show all markers
+            if (markers.length > 0) {
+                const bounds = new google.maps.LatLngBounds();
+                markers.forEach(marker => bounds.extend(marker.getPosition()));
+                map.fitBounds(bounds);
+            }
+        }
+
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.className = `status ${type}`;
+            statusDiv.textContent = message;
+            
+            if (type === 'success') {
+                setTimeout(() => {
+                    statusDiv.textContent = '';
+                    statusDiv.className = '';
+                }, 3000);
+            }
+        }
+
+        // Initialize map when page loads
+        window.onload = function() {
+            // Load Google Maps script without API key initially
+            const script = document.createElement('script');
+            script.src = 'https://maps.googleapis.com/maps/api/js?callback=initMap&libraries=geometry';
+            script.onerror = function() {
+                showStatus('Failed to load Google Maps. Please check your internet connection and API key.', 'error');
+            };
+            document.head.appendChild(script);
+        };
+    </script>
+</body>
+</html>

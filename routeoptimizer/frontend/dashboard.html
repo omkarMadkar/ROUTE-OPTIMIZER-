@@ -1,0 +1,1445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🚀 Smart Route Optimizer - Pune Quick Commerce</title>
+    
+    <!-- External Dependencies -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: #333;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: 420px 1fr;
+            height: 100vh;
+            gap: 0;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border-right: 1px solid rgba(255, 255, 255, 0.2);
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .sidebar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+
+        .sidebar::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 3px;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 24px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+            animation: pulse 4s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.5; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 14px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Content Sections */
+        .content {
+            flex: 1;
+            padding: 0;
+        }
+
+        .section {
+            border-bottom: 1px solid #e5e7eb;
+            background: white;
+        }
+
+        .section-header {
+            background: #f8fafc;
+            padding: 16px 24px;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .section-header:hover {
+            background: #f1f5f9;
+        }
+
+        .section-header i {
+            font-size: 18px;
+            color: #667eea;
+            width: 20px;
+        }
+
+        .section-header h3 {
+            font-size: 16px;
+            font-weight: 600;
+            flex: 1;
+        }
+
+        .section-header .toggle {
+            font-size: 12px;
+            color: #6b7280;
+        }
+
+        .section-content {
+            padding: 24px;
+        }
+
+        .section.collapsed .section-content {
+            display: none;
+        }
+
+        .section.collapsed .toggle::before {
+            content: '▶';
+        }
+
+        .section:not(.collapsed) .toggle::before {
+            content: '▼';
+        }
+        
+        /* Route Details Enhancements */
+        .route-cards {
+            display: grid;
+            gap: 16px;
+            margin-top: 20px;
+        }
+        
+        /* New styles for delivery details */
+        .route-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+        
+        .stat {
+            text-align: center;
+            padding: 8px;
+            background: #f8fafc;
+            border-radius: 6px;
+        }
+        
+        .stat-value {
+            display: block;
+            font-size: 16px;
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 2px;
+        }
+        
+        .stat-label {
+            font-size: 11px;
+            color: #6b7280;
+            text-transform: uppercase;
+        }
+        
+        .delivery-timeline {
+            margin-top: 16px;
+        }
+        
+        .delivery-timeline h4 {
+            margin: 0 0 12px 0;
+            font-size: 14px;
+            font-weight: 600;
+            color: #374151;
+        }
+        
+        .timeline {
+            position: relative;
+        }
+        
+        .delivery-step {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            margin-bottom: 12px;
+            padding: 8px;
+            background: #f8fafc;
+            border-radius: 6px;
+        }
+        
+        .step-number {
+            background: #667eea;
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+        
+        .step-info {
+            flex: 1;
+        }
+        
+        .step-title {
+            font-size: 13px;
+            font-weight: 500;
+            color: #1f2937;
+            margin-bottom: 2px;
+        }
+        
+        .step-details {
+            font-size: 11px;
+            color: #6b7280;
+        }
+        
+        .step-distance {
+            font-size: 10px;
+            color: #9ca3af;
+            margin-top: 2px;
+        }
+        
+        .route-metrics {
+            margin-top: 16px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #e5e7eb;
+        }
+        
+        .metric {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px;
+            background: #f8fafc;
+            border-radius: 6px;
+        }
+        
+        .metric-label {
+            font-size: 12px;
+            color: #6b7280;
+        }
+        
+        .metric-value {
+            font-size: 13px;
+            font-weight: 600;
+            color: #1f2937;
+        }
+        
+        .route-card {
+            background: white;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .route-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+            border-color: #667eea;
+        }
+        
+        .route-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+        }
+        
+        .driver-header {
+            display: flex;
+            align-items: center;
+            justify-content: between;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #f3f4f6;
+        }
+        
+        .driver-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex: 1;
+        }
+        
+        .driver-avatar {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 18px;
+        }
+        
+        .driver-details h4 {
+            margin: 0 0 4px 0;
+            font-size: 16px;
+            font-weight: 600;
+            color: #1f2937;
+        }
+        
+        .driver-details p {
+            margin: 0;
+            font-size: 12px;
+            color: #6b7280;
+        }
+        
+        .efficiency-badge {
+            background: #10b981;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+        
+        .efficiency-badge.medium {
+            background: #f59e0b;
+        }
+        
+        .efficiency-badge.low {
+            background: #ef4444;
+        }
+        
+        .route-summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        
+        .summary-item {
+            text-align: center;
+            padding: 12px;
+            background: #f8fafc;
+            border-radius: 8px;
+        }
+        
+        .summary-item .value {
+            display: block;
+            font-size: 18px;
+            font-weight: 700;
+            color: #1f2937;
+            margin-bottom: 4px;
+        }
+        
+        .summary-item .label {
+            font-size: 11px;
+            color: #6b7280;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .delivery-sequence {
+            margin-top: 16px;
+        }
+        
+        .delivery-sequence h5 {
+            margin: 0 0 12px 0;
+            font-size: 14px;
+            font-weight: 600;
+            color: #374151;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .sequence-timeline {
+            position: relative;
+            padding-left: 24px;
+        }
+        
+        .sequence-timeline::before {
+            content: '';
+            position: absolute;
+            left: 8px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #e5e7eb;
+        }
+        
+        .timeline-item {
+            position: relative;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+        
+        .timeline-marker {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #3b82f6;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .timeline-content {
+            flex: 1;
+            background: #f8fafc;
+            border-radius: 8px;
+            padding: 12px;
+        }
+        
+        .stop-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+        
+        .stop-header h6 {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 600;
+            color: #1f2937;
+        }
+        
+        .stop-type {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 12px;
+            text-transform: uppercase;
+            font-weight: 500;
+            background: #e5e7eb;
+            color: #6b7280;
+        }
+        
+        .stop-details p {
+            margin: 4px 0;
+            font-size: 12px;
+            color: #6b7280;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .efficiency-badge {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-weight: 500;
+        }
+        
+        .efficiency-badge[data-score="1"] {
+            background: #d1fae5;
+            color: #065f46;
+        }
+        
+        .efficiency-badge {
+            background: #fef3c7;
+            color: #92400e;
+        }
+        
+        .status-badge {
+            font-size: 11px;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-weight: 500;
+        }
+        
+        .status-active {
+            background: #d1fae5;
+            color: #065f46;
+        }
+        
+        .insight-section {
+            margin-bottom: 24px;
+        }
+        
+        .insight-section h4 {
+            margin: 0 0 12px 0;
+            font-size: 16px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .insight-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .insight-item {
+            padding: 12px;
+            border-radius: 8px;
+            border-left: 4px solid;
+        }
+        
+        .insight-success {
+            background: #f0fdf4;
+            border-color: #10b981;
+        }
+        
+        .insight-warning {
+            background: #fffbeb;
+            border-color: #f59e0b;
+        }
+        
+        .insight-info {
+            background: #eff6ff;
+            border-color: #3b82f6;
+        }
+        
+        .insight-high {
+            background: #fef2f2;
+            border-color: #ef4444;
+        }
+        
+        .insight-medium {
+            background: #fffbeb;
+            border-color: #f59e0b;
+        }
+        
+        .insight-content p {
+            margin: 0 0 4px 0;
+            font-size: 14px;
+            color: #1f2937;
+        }
+        
+        .insight-content small {
+            font-size: 12px;
+            color: #6b7280;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #e5e7eb;
+        }
+        
+        .sequence-item {
+            position: relative;
+            margin-bottom: 16px;
+            padding-left: 0;
+        }
+        
+        .sequence-item::before {
+            content: '';
+            position: absolute;
+            left: -20px;
+            top: 8px;
+            width: 12px;
+            height: 12px;
+            background: #667eea;
+            border-radius: 50%;
+            border: 2px solid white;
+            box-shadow: 0 0 0 2px #667eea;
+        }
+        
+        .sequence-item.depot::before {
+            background: #10b981;
+            box-shadow: 0 0 0 2px #10b981;
+        }
+        
+        .sequence-item.customer::before {
+            background: #f59e0b;
+            box-shadow: 0 0 0 2px #f59e0b;
+        }
+        
+        .sequence-content {
+            background: white;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+        }
+        
+        .sequence-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .stop-info {
+            font-size: 13px;
+            font-weight: 500;
+            color: #1f2937;
+        }
+        
+        .stop-type {
+            font-size: 10px;
+            padding: 2px 6px;
+            background: #e5e7eb;
+            color: #6b7280;
+            border-radius: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .sequence-details {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            font-size: 11px;
+            color: #6b7280;
+        }
+        
+        .ml-insights {
+            background: linear-gradient(135deg, #fef7cd 0%, #fbbf24 100%);
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 20px;
+        }
+        
+        .ml-insights h5 {
+            margin: 0 0 12px 0;
+            color: #92400e;
+            font-size: 14px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .insight-item {
+            background: rgba(255,255,255,0.7);
+            border-radius: 6px;
+            padding: 8px 12px;
+            margin-bottom: 8px;
+            font-size: 12px;
+            color: #92400e;
+        }
+        
+        .insight-item:last-child {
+            margin-bottom: 0;
+        }
+
+        /* Quick Actions */
+        .quick-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .quick-action {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 16px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .quick-action:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .quick-action i {
+            font-size: 16px;
+        }
+
+        /* Form Elements */
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #374151;
+            font-size: 14px;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.2s;
+            background: white;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        /* Small helper for accessible labels */
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0,0,0,0);
+            white-space: nowrap;
+            border: 0;
+        }
+
+        /* Coordinate pair layout inside order card */
+        .coordinate-pair {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        /* Smaller secondary button used beside inputs */
+        .btn-secondary {
+            padding: 8px 12px;
+            font-size: 13px;
+        }
+        .small-btn {
+            padding: 6px 8px !important;
+            font-size: 13px !important;
+            line-height: 1;
+            height: 36px;
+        }
+        /* Visual cue for populated coordinate inputs */
+        .form-control.filled {
+            border-color: #10b981 !important;
+            box-shadow: 0 0 0 3px rgba(16,185,129,0.06);
+        }
+
+        /* Address Input with Suggestions */
+        .address-input-container {
+            position: relative;
+        }
+
+        .address-suggestions {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border: 2px solid #e5e7eb;
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+        }
+
+        .suggestion-item {
+            padding: 12px 16px;
+            cursor: pointer;
+            transition: background 0.2s;
+            border-bottom: 1px solid #f3f4f6;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .suggestion-item:hover {
+            background: #f8fafc;
+        }
+
+        .suggestion-item:last-child {
+            border-bottom: none;
+        }
+
+        .suggestion-item i {
+            color: #667eea;
+            font-size: 14px;
+        }
+
+        /* Order Cards */
+        .orders-container {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .order-card {
+            background: #f8fafc;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 20px;
+            position: relative;
+            transition: all 0.3s;
+        }
+
+        .order-card:hover {
+            border-color: #667eea;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+        }
+
+        .order-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .order-number {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .remove-order {
+            background: #ef4444;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: background 0.2s;
+        }
+
+        .remove-order:hover {
+            background: #dc2626;
+        }
+
+        .location-inputs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .location-group {
+            padding: 16px;
+            background: white;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+        }
+
+        .location-group h4 {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .location-group h4 i {
+            color: #667eea;
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 12px 24px;
+            border-radius: 8px;
+            border: none;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f3f4f6;
+            color: #374151;
+            border: 1px solid #d1d5db;
+        }
+
+        .btn-secondary:hover {
+            background: #e5e7eb;
+        }
+
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #059669;
+        }
+
+        .btn-block {
+            width: 100%;
+        }
+
+        /* Status Indicators */
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            margin-bottom: 16px;
+        }
+
+        .status-success {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .status-warning {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .status-error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .status-info {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        /* Map Container */
+        .map-container {
+            height: 100vh;
+            position: relative;
+            background: #f8fafc;
+        }
+
+        #map {
+            height: 100%;
+            border-radius: 0;
+        }
+
+        /* Map Controls */
+        .map-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .map-control-group {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 16px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .map-control-group h4 {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #374151;
+        }
+
+        .control-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .control-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 24px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: #667eea;
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(20px);
+        }
+
+        /* Performance Metrics */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-top: 20px;
+        }
+
+        .metric-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .metric-value {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .metric-label {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+
+        /* Loading States */
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 20px;
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Responsive Design */
+        @media (max-width: 1024px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr;
+            }
+            
+            .sidebar {
+                height: 50vh;
+                border-right: none;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+            }
+            
+            .map-container {
+                height: 50vh;
+            }
+        }
+
+        /* Animations */
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .slide-in {
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(-100%); }
+            to { transform: translateX(0); }
+        }
+
+        /* Custom Scrollbar */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 3px;
+        }
+
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 3px;
+        }
+
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: #a1a1a1;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <!-- Header -->
+            <div class="header">
+                <h1><i class="fas fa-route"></i> Smart Route Optimizer</h1>
+                <p>Pune Quick Commerce Delivery Platform</p>
+            </div>
+
+            <!-- Content -->
+            <div class="content">
+                <!-- Quick Actions -->
+                <div class="section">
+                    <div class="section-content">
+                        <div class="quick-actions">
+                            <button class="quick-action" onclick="planRoute()">
+                                <i class="fas fa-magic"></i>
+                                Optimize Routes
+                            </button>
+                            <button class="quick-action" onclick="compareRoutes()">
+                                <i class="fas fa-chart-line"></i>
+                                Compare Routes
+                            </button>
+                            <button class="quick-action" onclick="loadSampleData()">
+                                <i class="fas fa-download"></i>
+                                Load Sample
+                            </button>
+                            <button class="quick-action" onclick="clearAll()">
+                                <i class="fas fa-broom"></i>
+                                Clear All
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Settings Section -->
+                <div class="section">
+                    <div class="section-header" onclick="toggleSection(this)">
+                        <i class="fas fa-cog"></i>
+                        <h3>Route Settings</h3>
+                        <span class="toggle"></span>
+                    </div>
+                    <div class="section-content">
+                        <div class="form-group">
+                            <label for="num-riders">Number of Delivery Riders</label>
+                            <input type="number" id="num-riders" class="form-control" value="2" min="1" max="10">
+                        </div>
+                        
+                        <div class="status-indicator status-info" id="model-status">
+                            <i class="fas fa-info-circle"></i>
+                            <span>Model Status: Loading...</span>
+                        </div>
+                        
+                        <button class="btn btn-secondary btn-block" onclick="trainModel()">
+                            <i class="fas fa-brain"></i>
+                            Train ML Model
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Driver Configuration Section -->
+                <div class="section">
+                    <div class="section-header" onclick="toggleSection(this)">
+                        <i class="fas fa-users"></i>
+                        <h3>Driver Configuration</h3>
+                        <span class="toggle"></span>
+                    </div>
+                    <div class="section-content">
+                        <div class="form-group">
+                            <label>
+                                <input type="checkbox" id="use-ml-optimization" checked>
+                                Use ML-Enhanced Optimization
+                            </label>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>
+                                <input type="checkbox" id="use-driver-profiles" onchange="toggleDriverProfiles()">
+                                Configure Individual Driver Profiles
+                            </label>
+                        </div>
+                        
+                        <div id="driver-profiles-container" style="display: none;">
+                            <h5 style="margin: 12px 0 8px 0; color: #374151;">Driver Profiles</h5>
+                            <div id="driver-profiles-list">
+                                <!-- Driver profiles will be added dynamically -->
+                            </div>
+                            <button class="btn btn-secondary btn-sm" onclick="addDriverProfile()" style="margin-top: 8px;">
+                                <i class="fas fa-plus"></i>
+                                Add Driver
+                            </button>
+                        </div>
+                        
+                        <div class="quick-actions" style="margin-top: 16px;">
+                            <button class="quick-action" onclick="trainTrafficModel()">
+                                <i class="fas fa-traffic-light"></i>
+                                Train Traffic Model
+                            </button>
+                            <button class="quick-action" onclick="trainDriverEfficiency()">
+                                <i class="fas fa-user-cog"></i>
+                                Train Driver Model
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Address Geocoding Section -->
+                <div class="section">
+                    <div class="section-header" onclick="toggleSection(this)">
+                        <i class="fas fa-map-marker-alt"></i>
+                        <h3>Smart Address Finder</h3>
+                        <span class="toggle"></span>
+                    </div>
+                    <div class="section-content">
+                        <div class="form-group">
+                            <label for="address-search">Search Pune Locations</label>
+                            <div class="address-input-container">
+                                <input type="text" id="address-search" class="form-control" 
+                                       placeholder="Type address (e.g., Baner, FC Road, Phoenix Mall)">
+                                <div class="address-suggestions" id="address-suggestions"></div>
+                            </div>
+                        </div>
+                        
+                        <div style="display: flex; gap: 8px;">
+                            <button class="btn btn-primary" onclick="geocodeAddress()" style="flex: 1;">
+                                <i class="fas fa-search"></i>
+                                Find Location
+                            </button>
+                            <button class="btn btn-secondary" onclick="testBatchGeocode()">
+                                <i class="fas fa-vial"></i>
+                                Test
+                            </button>
+                        </div>
+                        
+                        <div id="geocode-result"></div>
+                    </div>
+                </div>
+
+                <!-- Orders Section -->
+                <div class="section">
+                    <div class="section-header" onclick="toggleSection(this)">
+                        <i class="fas fa-shopping-cart"></i>
+                        <h3>Delivery Orders</h3>
+                        <span class="toggle"></span>
+                    </div>
+                    <div class="section-content">
+                        <div class="orders-container" id="orders-container">
+                            <!-- Orders will be added dynamically -->
+                        </div>
+                        
+                        <button class="btn btn-secondary btn-block" onclick="addOrder()" style="margin-top: 16px;">
+                            <i class="fas fa-plus"></i>
+                            Add New Order
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Results Section -->
+                <div class="section">
+                    <div class="section-header" onclick="toggleSection(this)">
+                        <i class="fas fa-chart-bar"></i>
+                        <h3>Optimization Results</h3>
+                        <span class="toggle"></span>
+                    </div>
+                    <div class="section-content">
+                        <div id="results-container">
+                            <div style="text-align: center; color: #6b7280; padding: 40px 20px;">
+                                <i class="fas fa-route" style="font-size: 48px; margin-bottom: 16px; opacity: 0.3;"></i>
+                                <p>No routes planned yet. Add orders and click "Optimize Routes" to get started!</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Detailed Route Information Section -->
+                <div class="section">
+                    <div class="section-header" onclick="toggleSection(this)">
+                        <i class="fas fa-route"></i>
+                        <h3>Driver Routes & Delivery Details</h3>
+                        <span class="toggle"></span>
+                    </div>
+                    <div class="section-content">
+                        <div id="route-details-container">
+                            <div style="text-align: center; color: #6b7280; padding: 40px 20px;">
+                                <i class="fas fa-truck" style="font-size: 48px; margin-bottom: 16px; opacity: 0.3;"></i>
+                                <p>Route details will appear here after optimization. See each driver's delivery sequence, distances, and timings!</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ML Insights Section -->
+                <div class="section">
+                    <div class="section-header" onclick="toggleSection(this)">
+                        <i class="fas fa-brain"></i>
+                        <h3>AI Insights & Recommendations</h3>
+                        <span class="toggle"></span>
+                    </div>
+                    <div class="section-content">
+                        <div id="ml-insights-container">
+                            <div style="text-align: center; color: #6b7280; padding: 40px 20px;">
+                                <i class="fas fa-lightbulb" style="font-size: 48px; margin-bottom: 16px; opacity: 0.3;"></i>
+                                <p>AI-powered insights and optimization suggestions will appear here after route planning!</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Map Container -->
+        <div class="map-container">
+            <div id="map"></div>
+            
+            <!-- Map Controls 
+            <div class="map-controls">
+                <div class="map-control-group">
+                    <h4><i class="fas fa-eye"></i> Route Display</h4>
+                    <div class="control-row">
+                        <label class="switch">
+                            <input type="checkbox" id="show-optimized" checked>
+                            <span class="slider"></span>
+                        </label>
+                        <span style="font-size: 13px; color: #10b981;">Optimized Routes</span>
+                    </div>
+                    <div class="control-row">
+                        <label class="switch">
+                            <input type="checkbox" id="show-unoptimized">
+                            <span class="slider"></span>
+                        </label>
+                        <span style="font-size: 13px; color: #ef4444;">Unoptimized Routes</span>
+                    </div>
+                    <div class="control-row">
+                        <label class="switch">
+                            <input type="checkbox" id="show-markers" checked>
+                            <span class="slider"></span>
+                        </label>
+                        <span style="font-size: 13px;">Location Markers</span>
+                    </div>
+                </div> -->
+                
+                <div class="map-control-group" id="performance-metrics" style="display: none;">
+                    <h4><i class="fas fa-tachometer-alt"></i> Performance</h4>
+                    <div class="metrics-grid">
+                        <div class="metric-card">
+                            <div class="metric-value" id="time-savings">0%</div>
+                            <div class="metric-label">Time Saved</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-value" id="distance-savings">0%</div>
+                            <div class="metric-label">Distance Saved</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/static/dashboard.js"></script>
+</body>
+</html>
