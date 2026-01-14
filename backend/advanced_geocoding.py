@@ -185,6 +185,9 @@ class AdvancedGeocodeService:
             r'(\w+)\s+(chowk|square|circle|junction)',
             r'(\w+)\s+(mall|hospital|college|school|market)',
         ]
+
+        # Pune bias suffix used to make user-typed localities resolve reliably
+        self.pune_suffix = "Pune, Maharashtra, India"
         
     def geocode_address(self, address: str, city: str = "Pune", country: str = "India") -> Optional[Dict]:
         """Main geocoding function using multiple services with consensus"""
@@ -195,20 +198,28 @@ class AdvancedGeocodeService:
             # Try known locations first
             known_result = self._check_known_locations(cleaned_address)
             if known_result:
-                return {
-                    'lat': known_result[0],
-                    'lon': known_result[1],
-                    'display_name': f"{address}, Pune, Maharashtra, India",
-                    'confidence': 0.95
-                }
+                normalized = self.normalize_address(address)
+                return self._to_public_result(
+                    latitude=known_result[0],
+                    longitude=known_result[1],
+                    address=f"{normalized}",
+                    confidence=0.95,
+                    source="Known Pune Locations",
+                    input_address=address,
+                    normalized_address=normalized,
+                )
             
             # Use multiple geocoding services
             results = []
             
             # Nominatim
-            nom_result = self._geocode_nominatim(cleaned_address, city, country)
-            if nom_result:
-                results.append(nom_result)
+            for query in self._build_query_variants(address, cleaned_address, city, country):
+                nom_result = self._geocode_nominatim(query)
+                if nom_result:
+                    results.append(nom_result)
+                    # If we found a very high confidence result, stop early to reduce rate-limit hits
+                    if nom_result.confidence >= 0.9:
+                        break
             
             # Additional free services can be added here
             
@@ -218,12 +229,16 @@ class AdvancedGeocodeService:
             # If we have results, validate and return the best one
             best_result = self._select_best_result(results, cleaned_address)
             if best_result:
-                return {
-                    'lat': best_result['latitude'],
-                    'lon': best_result['longitude'],
-                    'display_name': best_result['address'],
-                    'confidence': best_result['confidence']
-                }
+                normalized = self.normalize_address(address)
+                return self._to_public_result(
+                    latitude=best_result['latitude'],
+                    longitude=best_result['longitude'],
+                    address=best_result['address'],
+                    confidence=best_result['confidence'],
+                    source=best_result.get('source', 'Nominatim'),
+                    input_address=address,
+                    normalized_address=normalized,
+                )
             return None
             
         except Exception as e:
@@ -254,6 +269,61 @@ class AdvancedGeocodeService:
             cleaned = cleaned.replace(old, new)
         
         return cleaned
+
+    def normalize_address(self, address: str) -> str:
+        """Normalize an address for Pune-focused geocoding.
+
+        Goal: user can type 'Baner' and we reliably query 'Baner, Pune, Maharashtra, India'.
+        """
+        raw = (address or "").strip()
+        raw = re.sub(r"\s+", " ", raw)
+        lowered = raw.lower()
+
+        # If user already provided full context, don't duplicate
+        has_india = "india" in lowered
+        has_maharashtra = "maharashtra" in lowered
+        has_pune = "pune" in lowered
+
+        if has_pune and has_maharashtra and has_india:
+            return raw
+        if has_pune and (has_maharashtra or has_india):
+            # Often user types "Baner, Pune" — append missing parts.
+            missing = []
+            if not has_maharashtra:
+                missing.append("Maharashtra")
+            if not has_india:
+                missing.append("India")
+            return f"{raw}, {', '.join(missing)}" if missing else raw
+        if has_pune:
+            return f"{raw}, Maharashtra, India"
+        return f"{raw}, {self.pune_suffix}"
+
+    def _build_query_variants(self, original_address: str, cleaned_address: str, city: str, country: str) -> List[str]:
+        """Build increasingly permissive query variants for Nominatim."""
+        variants = []
+
+        # 1) Normalized query with Pune bias (best default)
+        variants.append(self.normalize_address(original_address))
+
+        # 2) Cleaned address + explicit Pune suffix (handles weird punctuation/spacing)
+        variants.append(f"{cleaned_address}, {self.pune_suffix}")
+
+        # 3) Legacy format (city/country) for backward compatibility
+        variants.append(f"{cleaned_address}, {city}, {country}")
+
+        # 4) If user typed 'Baner Pune' without comma, try inserting comma
+        if " pune" in cleaned_address and "," not in cleaned_address:
+            variants.append(cleaned_address.replace(" pune", ", pune") + ", maharashtra, india")
+
+        # De-dupe while keeping order
+        out = []
+        seen = set()
+        for v in variants:
+            v = re.sub(r"\s+", " ", (v or "").strip())
+            if v and v not in seen:
+                out.append(v)
+                seen.add(v)
+        return out
     
     def _check_known_locations(self, address: str) -> Optional[Tuple[float, float]]:
         """Check if address matches known Pune locations"""
@@ -283,7 +353,7 @@ class AdvancedGeocodeService:
         
         return best_match
     
-    def _geocode_nominatim(self, address: str, city: str, country: str) -> Optional[GeocodeResult]:
+    def _geocode_nominatim(self, query: str) -> Optional[GeocodeResult]:
         """Geocode using OpenStreetMap Nominatim"""
         try:
             # Rate limiting
@@ -291,9 +361,6 @@ class AdvancedGeocodeService:
             time_since_last = current_time - self.services['nominatim']['last_request']
             if time_since_last < self.services['nominatim']['rate_limit']:
                 time.sleep(self.services['nominatim']['rate_limit'] - time_since_last)
-            
-            # Prepare query
-            query = f"{address}, {city}, {country}"
             
             params = {
                 'q': query,
@@ -325,11 +392,11 @@ class AdvancedGeocodeService:
                     
                     # Validate coordinates are in Pune area
                     if self._is_pune_coordinates(lat, lon):
-                        confidence = self._calculate_confidence(result, address)
+                        confidence = self._calculate_confidence(result, query)
                         return GeocodeResult(
                             latitude=lat,
                             longitude=lon,
-                            address=result.get('display_name', address),
+                            address=result.get('display_name', query),
                             confidence=confidence,
                             source='Nominatim'
                         )
@@ -407,17 +474,16 @@ class AdvancedGeocodeService:
         for i, address in enumerate(addresses):
             print(f"Geocoding {i+1}/{len(addresses)}: {address}")
             result = self.geocode_address(address)
-            
             if result:
                 results.append(result)
             else:
-                # Return a default Pune coordinate if geocoding fails
+                # IMPORTANT: do not fabricate coordinates; return an explicit failure so VRP can be blocked.
                 results.append({
-                    'latitude': 18.5204,
-                    'longitude': 73.8567,
-                    'address': address,
-                    'confidence': 0.1,
-                    'source': 'Default Pune Location'
+                    'success': False,
+                    'input_address': address,
+                    'normalized_address': self.normalize_address(address),
+                    'error': 'Could not geocode address',
+                    'suggestions': self.suggest_addresses(address, limit=5),
                 })
             
             # Rate limiting between requests
@@ -425,6 +491,29 @@ class AdvancedGeocodeService:
                 time.sleep(1.5)
         
         return results
+
+    def _to_public_result(
+        self,
+        *,
+        latitude: float,
+        longitude: float,
+        address: str,
+        confidence: float,
+        source: str,
+        input_address: str,
+        normalized_address: str,
+    ) -> Dict:
+        """Standardize the response shape so the frontend doesn't have to guess keys."""
+        return {
+            'success': True,
+            'input_address': input_address,
+            'normalized_address': normalized_address,
+            'latitude': float(latitude),
+            'longitude': float(longitude),
+            'address': address,
+            'confidence': float(confidence),
+            'source': source,
+        }
     
     def reverse_geocode(self, latitude: float, longitude: float) -> Optional[Dict]:
         """Convert coordinates to address"""

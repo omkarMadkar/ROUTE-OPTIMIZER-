@@ -174,6 +174,25 @@ function setLoading(isLoadingState, element = null) {
 // ADDRESS GEOCODING
 // ===================================
 
+function normalizePuneAddress(address) {
+    const raw = (address || '').trim().replace(/\s+/g, ' ');
+    const lower = raw.toLowerCase();
+    if (!raw) return raw;
+
+    const hasPune = lower.includes('pune');
+    const hasMaharashtra = lower.includes('maharashtra');
+    const hasIndia = lower.includes('india');
+
+    if (hasPune && hasMaharashtra && hasIndia) return raw;
+    if (hasPune) {
+        const missing = [];
+        if (!hasMaharashtra) missing.push('Maharashtra');
+        if (!hasIndia) missing.push('India');
+        return missing.length ? `${raw}, ${missing.join(', ')}` : raw;
+    }
+    return `${raw}, Pune, Maharashtra, India`;
+}
+
 async function handleAddressInput(event) {
     const query = event.target.value.trim();
     if (query.length >= 2) {
@@ -243,33 +262,40 @@ async function geocodeAddress() {
     setLoading(true, resultContainer);
     
     try {
+        const normalized = normalizePuneAddress(address);
         const response = await fetch(`${API_BASE}/geocode-advanced`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ address: address })
+            body: JSON.stringify({ address: normalized })
         });
         
         const data = await response.json();
         
         if (data.status === 'success' && data.result) {
             const result = data.result;
+
+            const lat = result.latitude ?? result.lat;
+            const lon = result.longitude ?? result.lon;
+            const display = result.address || result.display_name || normalized;
+            const confidence = result.confidence ?? 0;
+            const source = result.source || 'geocoder';
             
             resultContainer.innerHTML = `
                 <div class="status-indicator status-success">
                     <i class="fas fa-check-circle"></i>
                     <div>
-                        <strong>${result.address}</strong><br>
-                        <small>📍 ${result.latitude.toFixed(6)}, ${result.longitude.toFixed(6)}</small><br>
-                        <small>🎯 ${(result.confidence * 100).toFixed(1)}% confidence | ${result.source}</small>
+                        <strong>${display}</strong><br>
+                        <small>📍 ${Number(lat).toFixed(6)}, ${Number(lon).toFixed(6)}</small><br>
+                        <small>🎯 ${(confidence * 100).toFixed(1)}% confidence | ${source}</small>
                     </div>
                 </div>
             `;
             
             // Add marker to map
-            addLocationMarker(result.latitude, result.longitude, result.address, 'geocoded');
+            addLocationMarker(lat, lon, display, 'geocoded');
             
             // Center map on location
-            map.setView([result.latitude, result.longitude], 15);
+            map.setView([lat, lon], 15);
             
             showNotification('Location found successfully!', 'success');
         } else {
@@ -470,10 +496,11 @@ async function geocodeOrderLocation(input) {
         input.style.backgroundSize = '200% 100%';
         input.style.animation = 'shimmer 1.5s infinite';
         
+        const normalized = normalizePuneAddress(address);
         const response = await fetch(`${API_BASE}/geocode-advanced`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ address: address })
+            body: JSON.stringify({ address: normalized })
         });
         
         const data = await response.json();
@@ -530,6 +557,98 @@ async function geocodeOrderLocation(input) {
     }
 }
 
+async function ensureOrdersGeocoded(orderCards) {
+    // Find all address inputs that have missing coords
+    const needs = [];
+    orderCards.forEach((card, idx) => {
+        const storeAddressEl = card.querySelector('[data-role="store-address"]');
+        const customerAddressEl = card.querySelector('[data-role="customer-address"]');
+        const storeLatEl = card.querySelector('[data-role="store-lat"]');
+        const storeLonEl = card.querySelector('[data-role="store-lon"]');
+        const customerLatEl = card.querySelector('[data-role="customer-lat"]');
+        const customerLonEl = card.querySelector('[data-role="customer-lon"]');
+
+        const storeAddress = storeAddressEl?.value?.trim() || '';
+        const customerAddress = customerAddressEl?.value?.trim() || '';
+
+        const storeLat = parseFloat(storeLatEl?.value);
+        const storeLon = parseFloat(storeLonEl?.value);
+        const customerLat = parseFloat(customerLatEl?.value);
+        const customerLon = parseFloat(customerLonEl?.value);
+
+        if (storeAddress && (isNaN(storeLat) || isNaN(storeLon))) {
+            needs.push({ kind: 'store', idx, card, address: storeAddress });
+        }
+        if (customerAddress && (isNaN(customerLat) || isNaN(customerLon))) {
+            needs.push({ kind: 'customer', idx, card, address: customerAddress });
+        }
+    });
+
+    if (needs.length === 0) return { success: true };
+
+    const addresses = needs.map(n => normalizePuneAddress(n.address));
+
+    const response = await fetch(`${API_BASE}/batch-geocode-advanced`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ addresses })
+    });
+
+    if (!response.ok) {
+        const text = await response.text();
+        return { success: false, error: `Geocoding service failed (${response.status}): ${text}` };
+    }
+
+    const data = await response.json();
+    if (data.status !== 'success' || !Array.isArray(data.results)) {
+        return { success: false, error: 'Unexpected geocoding response from server' };
+    }
+
+    const failures = [];
+
+    data.results.forEach((result, i) => {
+        const need = needs[i];
+        const card = need.card;
+
+        if (!result || result.success === false) {
+            failures.push({
+                address: need.address,
+                normalized: addresses[i],
+                error: result?.error || 'Could not geocode',
+                suggestions: result?.suggestions || []
+            });
+            return;
+        }
+
+        const lat = result.latitude ?? result.lat;
+        const lon = result.longitude ?? result.lon;
+
+        if (lat == null || lon == null || isNaN(parseFloat(lat)) || isNaN(parseFloat(lon))) {
+            failures.push({
+                address: need.address,
+                normalized: addresses[i],
+                error: 'Geocoder returned invalid coordinates',
+                suggestions: result?.suggestions || []
+            });
+            return;
+        }
+
+        const latInput = card.querySelector(`[data-role="${need.kind}-lat"]`);
+        const lonInput = card.querySelector(`[data-role="${need.kind}-lon"]`);
+
+        latInput.value = parseFloat(lat).toFixed(6);
+        lonInput.value = parseFloat(lon).toFixed(6);
+        latInput.classList.add('filled');
+        lonInput.classList.add('filled');
+    });
+
+    if (failures.length > 0) {
+        return { success: false, failures };
+    }
+
+    return { success: true };
+}
+
 // Add CSS for shimmer animation
 const shimmerCSS = `
 @keyframes shimmer {
@@ -553,7 +672,23 @@ document.head.appendChild(style);
 
 async function planRoute() {
     console.log('planRoute called');
-    
+
+    const orderCards = Array.from(document.querySelectorAll('.order-card'));
+    // Auto-geocode any missing coordinates before collecting orders
+    const geocodeResult = await ensureOrdersGeocoded(orderCards);
+    if (!geocodeResult.success) {
+        if (geocodeResult.failures && geocodeResult.failures.length) {
+            const first = geocodeResult.failures[0];
+            const suggestionText = (first.suggestions && first.suggestions.length)
+                ? ` Suggestions: ${first.suggestions.slice(0, 3).join(', ')}`
+                : '';
+            showNotification(`Could not geocode "${first.address}".${suggestionText}`, 'error');
+        } else {
+            showNotification(geocodeResult.error || 'Geocoding failed', 'error');
+        }
+        return;
+    }
+
     const orders = collectOrderData();
     console.log('Collected orders:', orders);
     
@@ -596,7 +731,13 @@ async function planRoute() {
             
             try {
                 const errorData = JSON.parse(errorText);
-                throw new Error(errorData.detail || `HTTP ${response.status}: ${response.statusText}`);
+                const detail = errorData.detail;
+                if (detail && typeof detail === 'object') {
+                    // Backend may return structured error details
+                    const msg = detail.message || detail.error || JSON.stringify(detail);
+                    throw new Error(msg);
+                }
+                throw new Error(detail || `HTTP ${response.status}: ${response.statusText}`);
             } catch (parseError) {
                 throw new Error(`HTTP ${response.status}: ${response.statusText} - ${errorText}`);
             }
@@ -769,7 +910,12 @@ async function compareRoutes() {
             
             try {
                 const errorData = JSON.parse(errorText);
-                throw new Error(errorData.detail || `HTTP ${response.status}: ${response.statusText}`);
+                const detail = errorData.detail;
+                if (detail && typeof detail === 'object') {
+                    const msg = detail.message || detail.error || JSON.stringify(detail);
+                    throw new Error(msg);
+                }
+                throw new Error(detail || `HTTP ${response.status}: ${response.statusText}`);
             } catch (parseError) {
                 throw new Error(`HTTP ${response.status}: ${response.statusText} - ${errorText}`);
             }

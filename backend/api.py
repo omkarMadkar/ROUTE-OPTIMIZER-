@@ -367,11 +367,33 @@ def plan_route(req: PlanRequest):
         for i, o in enumerate(req.orders):
             # Validate store coordinates
             if not _validate_coordinates(o.store.lat, o.store.lon):
-                raise HTTPException(status_code=400, detail=f'Invalid store coordinates for order {i+1}')
+                raise HTTPException(
+                    status_code=400,
+                    detail={
+                        'error': 'INVALID_COORDINATES',
+                        'message': f'Invalid store coordinates for order {i+1}',
+                        'order_index': i + 1,
+                        'node_type': 'store',
+                        'node_id': o.store.id,
+                        'coordinates': {'lat': o.store.lat, 'lon': o.store.lon},
+                        'hint': 'Geocode the address to fill coordinates (e.g., append ", Pune, Maharashtra, India").'
+                    }
+                )
             
             # Validate customer coordinates  
             if not _validate_coordinates(o.customer.lat, o.customer.lon):
-                raise HTTPException(status_code=400, detail=f'Invalid customer coordinates for order {i+1}')
+                raise HTTPException(
+                    status_code=400,
+                    detail={
+                        'error': 'INVALID_COORDINATES',
+                        'message': f'Invalid customer coordinates for order {i+1}',
+                        'order_index': i + 1,
+                        'node_type': 'customer',
+                        'node_id': o.customer.id,
+                        'coordinates': {'lat': o.customer.lat, 'lon': o.customer.lon},
+                        'hint': 'Geocode the address to fill coordinates (e.g., append ", Pune, Maharashtra, India").'
+                    }
+                )
             
             store_loc = {'id': o.store.id, 'lat': o.store.lat, 'lon': o.store.lon}
             cust_loc = {'id': o.customer.id, 'lat': o.customer.lat, 'lon': o.customer.lon}
@@ -505,11 +527,33 @@ def compare_routes(req: PlanRequest):
         for i, o in enumerate(req.orders):
             # Validate store coordinates
             if not _validate_coordinates(o.store.lat, o.store.lon):
-                raise HTTPException(status_code=400, detail=f'Invalid store coordinates for order {i+1}')
+                raise HTTPException(
+                    status_code=400,
+                    detail={
+                        'error': 'INVALID_COORDINATES',
+                        'message': f'Invalid store coordinates for order {i+1}',
+                        'order_index': i + 1,
+                        'node_type': 'store',
+                        'node_id': o.store.id,
+                        'coordinates': {'lat': o.store.lat, 'lon': o.store.lon},
+                        'hint': 'Geocode the address to fill coordinates (e.g., append ", Pune, Maharashtra, India").'
+                    }
+                )
             
             # Validate customer coordinates  
             if not _validate_coordinates(o.customer.lat, o.customer.lon):
-                raise HTTPException(status_code=400, detail=f'Invalid customer coordinates for order {i+1}')
+                raise HTTPException(
+                    status_code=400,
+                    detail={
+                        'error': 'INVALID_COORDINATES',
+                        'message': f'Invalid customer coordinates for order {i+1}',
+                        'order_index': i + 1,
+                        'node_type': 'customer',
+                        'node_id': o.customer.id,
+                        'coordinates': {'lat': o.customer.lat, 'lon': o.customer.lon},
+                        'hint': 'Geocode the address to fill coordinates (e.g., append ", Pune, Maharashtra, India").'
+                    }
+                )
             
             store_loc = {'id': o.store.id, 'lat': o.store.lat, 'lon': o.store.lon}
             cust_loc = {'id': o.customer.id, 'lat': o.customer.lat, 'lon': o.customer.lon}
@@ -1228,7 +1272,16 @@ def geocode_advanced(request: dict):
             if fallback_result:
                 return {
                     'status': 'success',
-                    'result': fallback_result,
+                    'result': {
+                        'success': True,
+                        'input_address': address,
+                        'normalized_address': address,
+                        'latitude': fallback_result.get('lat'),
+                        'longitude': fallback_result.get('lon'),
+                        'address': fallback_result.get('display_name', address),
+                        'confidence': fallback_result.get('confidence', 0.6),
+                        'source': fallback_result.get('source', 'FallbackGeocodeService'),
+                    },
                     'note': 'Used fallback geocoding service'
                 }
             else:
@@ -1273,7 +1326,7 @@ def batch_geocode_advanced(request: dict):
             'status': 'success',
             'results': results,
             'total_processed': len(results),
-            'successful_geocodes': len([r for r in results if r['confidence'] > 0.5])
+            'successful_geocodes': len([r for r in results if (isinstance(r, dict) and r.get('success'))])
         }
     
     except Exception as e:
